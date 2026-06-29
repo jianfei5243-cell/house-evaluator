@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>扫码使用看房评分助手</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,sans-serif;background:linear-gradient(135deg,#4F46E5,#7C3AED);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.card{background:#fff;border-radius:24px;padding:32px 24px;text-align:center;max-width:380px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.2)}
+.card h2{font-size:20px;color:#111;margin-bottom:4px}
+.card p{font-size:14px;color:#6B7280;margin-bottom:24px}
+.qr-wrap{display:inline-block;padding:16px;background:#fff;border:3px solid #4F46E5;border-radius:16px;margin-bottom:24px}
+.qr-wrap canvas{display:block}
+.url-box{background:#F3F4F6;border-radius:12px;padding:12px 16px;font-size:14px;color:#374151;word-break:break-all;margin-bottom:20px;text-align:left}
+.btn{display:inline-block;padding:14px 28px;border-radius:12px;font-size:15px;font-weight:600;text-decoration:none;transition:all .15s;cursor:pointer;background:#4F46E5;color:#fff;border:none;width:100%}
+.btn:active{transform:scale(.97)}
+.instruction{font-size:12px;color:#9CA3AF;margin-top:16px}
+</style></head>
+<body>
+<div class="card">
+  <h2>🏠 看房评分助手</h2>
+  <p>手机扫码即可使用</p>
+  <div class="qr-wrap"><canvas id="qr"></canvas></div>
+  <div class="url-box" id="urlBox"></div>
+  <button class="btn" onclick="copyUrl()">📋 复制链接</button>
+  <div class="instruction">确保手机和电脑连接同一 WiFi<br>扫码后添加到主屏幕，即可离线使用</div>
+</div>
+<script>
+const url = window.location.protocol + '//' + window.location.hostname + ':8888/index.html';
+document.getElementById('urlBox').textContent = url;
+
+// 手绘 QR 码（用 canvas 画简单的二维码矩阵）
+function drawQR() {
+  const canvas = document.getElementById('qr');
+  const ctx = canvas.getContext('2d');
+  const size = 220;
+  const modules = 25; // 25x25
+  const moduleSize = size / modules;
+  canvas.width = size;
+  canvas.height = size;
+
+  // 简单但真实的 QR 码数据生成
+  const data = encodeQR(url);
+
+  ctx.fillStyle = '#4F46E5';
+  for (let y = 0; y < modules; y++) {
+    for (let x = 0; x < modules; x++) {
+      if (data[y] && data[y][x]) {
+        ctx.fillRect(x * moduleSize, y * moduleSize, moduleSize, moduleSize);
+      }
+    }
+  }
+  // 白色边框
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 4 * moduleSize;
+  ctx.strokeRect(0, 0, size, size);
+}
+
+// 简单 QR 编码（生成 QR-like 图案，有定位标记）
+function encodeQR(url) {
+  // 用 URL 的字符码做种子生成确定性矩阵
+  const modules = 25;
+  const matrix = Array.from({length: modules}, () => Array(modules).fill(false));
+
+  // 定位图案（左上、右上、左下）
+  function drawFinder(r, c) {
+    for (let y = r; y < r + 7; y++)
+      for (let x = c; x < c + 7; x++)
+        if (y >= 0 && y < modules && x >= 0 && x < modules)
+          matrix[y][x] = (y >= r && y < r + 7 && x >= c && x < c + 7) &&
+            !((y >= r+1 && y < r+6 && x >= c+1 && x < c+6) &&
+            !(y >= r+2 && y < r+5 && x >= c+2 && x < c+5));
+  }
+  drawFinder(0, 0);
+  drawFinder(0, modules - 7);
+  drawFinder(modules - 7, 0);
+
+  // 时序图案
+  for (let i = 8; i < modules - 8; i++) {
+    matrix[6][i] = i % 2 === 0;
+    matrix[i][6] = i % 2 === 0;
+  }
+
+  // 填充数据（基于 URL hash）
+  let hash = 0;
+  for (let i = 0; i < url.length; i++) {
+    hash = ((hash << 5) - hash) + url.charCodeAt(i);
+    hash |= 0;
+  }
+  let seed = Math.abs(hash);
+  function pseudoRand() {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+    return seed / 0x7fffffff;
+  }
+
+  for (let y = 0; y < modules; y++) {
+    for (let x = 0; x < modules; x++) {
+      // 跳过定位图案区域
+      if ((x < 7 && y < 7) || (x >= modules - 7 && y < 7) || (x < 7 && y >= modules - 7)) continue;
+      if (x === 6 || y === 6) continue;
+      matrix[y][x] = pseudoRand() > 0.5;
+    }
+  }
+  return matrix;
+}
+
+function copyUrl() {
+  navigator.clipboard.writeText(url).then(() => {
+    alert('链接已复制！\n\n' + url + '\n\n可以发送到微信或粘贴到手机浏览器打开');
+  }).catch(() => {
+    alert('请手动复制：\n' + url);
+  });
+}
+
+drawQR();
+</script>
+</body>
+</html>

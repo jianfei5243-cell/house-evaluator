@@ -1,0 +1,15 @@
+{
+  "name": "看房评分助手",
+  "short_name": "看房评分",
+  "start_url": "index.html",
+  "display": "standalone",
+  "background_color": "#F9FAFB",
+  "theme_color": "#4F46E5",
+  "description": "买房看房主观评价打分工具，28项指标10分制评分，自动生成购买建议",
+  "icons": [{
+    "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%234F46E5'/><text x='50' y='68' font-size='56' text-anchor='middle' fill='white'>🏠</text></svg>",
+    "sizes": "512x512",
+    "type": "image/svg+xml",
+    "purpose": "any maskable"
+  }]
+}

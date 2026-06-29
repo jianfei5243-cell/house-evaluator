@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>看房评分助手</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="看房评分">
+  <meta name="theme-color" content="#4F46E5">
+  <style>
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    :root{
+      --primary:#4F46E5;--primary-light:#EEF2FF;--danger:#EF4444;--danger-light:#FEF2F2;
+      --success:#059669;--success-light:#ECFDF5;--warning:#D97706;--warning-light:#FFFBEB;
+      --gray-50:#F9FAFB;--gray-100:#F3F4F6;--gray-200:#E5E7EB;--gray-300:#D1D5DB;
+      --gray-400:#9CA3AF;--gray-500:#6B7280;--gray-700:#374151;--gray-900:#111827;
+      --radius:12px;--shadow:0 1px 3px rgba(0,0,0,.08),0 1px 2px rgba(0,0,0,.06);
+      --shadow-lg:0 10px 25px rgba(0,0,0,.1);
+    }
+    body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--gray-50);color:var(--gray-900);min-height:100vh;padding-bottom:80px}
+    .container{max-width:600px;margin:0 auto;padding:16px}
+
+    /* 头部 */
+    .header{background:var(--primary);color:#fff;padding:16px 16px 20px;position:sticky;top:0;z-index:100;box-shadow:var(--shadow)}
+    .header-inner{max-width:600px;margin:0 auto;display:flex;justify-content:space-between;align-items:center}
+    .header h1{font-size:18px;font-weight:700}
+    .header-actions{display:flex;gap:8px}
+    .btn-icon{background:rgba(255,255,255,.15);border:none;color:#fff;width:36px;height:36px;border-radius:50%;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background .2s}
+    .btn-icon:active{background:rgba(255,255,255,.25)}
+
+    /* 房源信息卡片 */
+    .house-card{background:#fff;border-radius:var(--radius);padding:16px;margin-top:12px;box-shadow:var(--shadow)}
+    .house-card input[type=text]{width:100%;border:1px solid var(--gray-200);border-radius:8px;padding:10px 12px;font-size:14px;outline:none;transition:border-color .2s}
+    .house-card input:focus{border-color:var(--primary)}
+    .house-card .meta-row{display:flex;gap:8px;margin-top:8px}
+    .house-card .meta-row input{flex:1}
+
+    /* 分类标题 */
+    .section-title{font-size:15px;font-weight:700;color:var(--primary);margin:20px 0 10px;display:flex;align-items:center;gap:8px}
+    .section-title::before{content:'';display:block;width:4px;height:18px;background:var(--primary);border-radius:2px}
+
+    /* 评分项卡片 */
+    .item-card{background:#fff;border-radius:var(--radius);padding:14px 16px;margin-bottom:10px;box-shadow:var(--shadow);cursor:pointer;transition:box-shadow .2s;position:relative;border-left:3px solid transparent}
+    .item-card:active{box-shadow:var(--shadow-lg)}
+    .item-card.scored{border-left-color:var(--primary)}
+    .item-card .item-header{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+    .item-card .item-title{font-size:14px;font-weight:600;flex:1}
+    .item-card .item-desc{font-size:12px;color:var(--gray-500);margin-top:4px;line-height:1.5}
+    .item-card .score-badge{min-width:44px;height:30px;border-radius:15px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;transition:all .3s;border:2px dashed var(--gray-300);color:var(--gray-400)}
+    .item-card .score-badge.set{color:#fff;border:none}
+    .score-high{background:var(--success)}
+    .score-mid{background:var(--warning)}
+    .score-low{background:var(--danger)}
+    .item-card .note-indicator{margin-top:6px;font-size:12px;color:var(--primary);display:flex;align-items:center;gap:4px}
+
+    /* 评分弹窗 */
+    .overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:200;display:flex;align-items:flex-end;justify-content:center}
+    .overlay .sheet{background:#fff;width:100%;max-width:600px;border-radius:20px 20px 0 0;padding:20px 16px 32px;max-height:85vh;overflow-y:auto;animation:slideUp .25s ease}
+    @keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+    .sheet h3{font-size:16px;margin-bottom:4px}
+    .sheet .desc{font-size:13px;color:var(--gray-500);margin-bottom:16px;line-height:1.5}
+    .score-picker{display:flex;justify-content:space-between;gap:4px;margin-bottom:20px;flex-wrap:wrap}
+    .score-btn{flex:1;min-width:30px;height:42px;border:2px solid var(--gray-200);border-radius:10px;background:#fff;font-size:15px;font-weight:600;cursor:pointer;transition:all .15s;display:flex;align-items:center;justify-content:center}
+    .score-btn:active{transform:scale(.95)}
+    .score-btn.selected{border-color:var(--primary);background:var(--primary-light);color:var(--primary)}
+    .score-btn.na-btn{min-width:50px;color:var(--gray-400)}
+    .sheet textarea{width:100%;border:1px solid var(--gray-200);border-radius:10px;padding:10px 12px;font-size:14px;resize:none;height:72px;outline:none;font-family:inherit}
+    .sheet textarea:focus{border-color:var(--primary)}
+    .sheet .btn-row{display:flex;gap:10px;margin-top:14px}
+    .btn{flex:1;padding:12px;border-radius:10px;font-size:15px;font-weight:600;border:none;cursor:pointer;transition:all .15s}
+    .btn:active{transform:scale(.97)}
+    .btn-primary{background:var(--primary);color:#fff}
+    .btn-ghost{background:var(--gray-100);color:var(--gray-700)}
+    .btn-danger{background:var(--danger-light);color:var(--danger)}
+
+    /* 底部操作栏 */
+    .bottom-bar{position:fixed;bottom:0;left:0;right:0;background:#fff;padding:12px 16px;box-shadow:0 -2px 10px rgba(0,0,0,.08);z-index:100;display:flex;gap:10px;align-items:center}
+    .bottom-bar-inner{max-width:600px;margin:0 auto;display:flex;gap:10px;width:100%;align-items:center}
+    .progress-text{font-size:13px;color:var(--gray-500);white-space:nowrap}
+    .btn-analyze{flex:1;padding:14px;border-radius:12px;background:var(--primary);color:#fff;font-size:16px;font-weight:700;border:none;cursor:pointer;transition:all .15s}
+    .btn-analyze:active{transform:scale(.97)}
+    .btn-analyze:disabled{background:var(--gray-300);cursor:not-allowed}
+    .btn-reset{background:var(--gray-100);color:var(--gray-700);padding:14px 18px;border-radius:12px;font-size:14px;font-weight:600;border:none;cursor:pointer}
+
+    /* 结果弹窗 */
+    .result-overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:300;display:flex;align-items:center;justify-content:center;padding:20px}
+    .result-card{background:#fff;border-radius:20px;padding:24px;width:100%;max-width:400px;max-height:80vh;overflow-y:auto}
+    .result-score{text-align:center;margin-bottom:20px}
+    .result-number{font-size:56px;font-weight:800;line-height:1}
+    .result-label{font-size:14px;color:var(--gray-500);margin-top:6px}
+    .result-verdict{padding:12px 16px;border-radius:12px;font-size:15px;font-weight:600;text-align:center;margin-bottom:16px}
+    .verdict-yes{background:var(--success-light);color:var(--success)}
+    .verdict-caution{background:var(--warning-light);color:var(--warning)}
+    .verdict-no{background:var(--danger-light);color:var(--danger)}
+    .result-detail{margin-bottom:16px}
+    .result-detail .cat-row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--gray-100);font-size:13px}
+    .cat-row .cat-name{color:var(--gray-700)}
+    .cat-row .cat-score{font-weight:600}
+    .result-bad{font-size:12px;color:var(--danger);margin-top:12px;padding:10px;background:var(--danger-light);border-radius:8px;line-height:1.6}
+    .result-actions{display:flex;gap:10px}
+    .result-actions .btn{flex:1}
+
+    /* 历史列表 */
+    .history-item{background:#fff;border-radius:var(--radius);padding:14px 16px;margin-bottom:10px;box-shadow:var(--shadow);cursor:pointer}
+    .history-item .hi-name{font-size:15px;font-weight:600}
+    .history-item .hi-meta{font-size:12px;color:var(--gray-500);margin-top:4px;display:flex;justify-content:space-between}
+    .hi-score{font-size:28px;font-weight:800}
+    .empty-state{text-align:center;padding:60px 20px;color:var(--gray-400)}
+    .empty-state .icon{font-size:56px;margin-bottom:12px}
+    .empty-state .text{font-size:15px}
+
+    .tab-bar{display:flex;background:var(--gray-100);border-radius:10px;padding:3px;margin:0 16px 12px;max-width:600px}
+    .tab-btn{flex:1;padding:10px;border-radius:8px;border:none;background:transparent;font-size:14px;font-weight:600;cursor:pointer;color:var(--gray-500);transition:all .2s}
+    .tab-btn.active{background:#fff;color:var(--primary);box-shadow:var(--shadow)}
+    .hidden{display:none!important}
+  </style>
+</head>
+<body>
+
+<div class="header" id="headerBar">
+  <div class="header-inner">
+    <h1 id="headerTitle">看房评分助手</h1>
+    <div class="header-actions">
+      <button class="btn-icon" onclick="switchTab('new')" id="btnNew">＋</button>
+      <button class="btn-icon" onclick="switchTab('history')" id="btnHistory">☰</button>
+    </div>
+  </div>
+</div>
+
+<!-- Tab切换 -->
+<div class="tab-bar">
+  <button class="tab-btn active" id="tabNew" onclick="switchTab('new')">🆕 新建评分</button>
+  <button class="tab-btn" id="tabHistory" onclick="switchTab('history')">📋 历史记录</button>
+</div>
+
+<!-- 新建评分页面 -->
+<div id="pageNew">
+  <div class="container">
+    <div class="house-card">
+      <input type="text" id="houseName" placeholder="🏠 房源名称（如：阳光花园3栋502）" oninput="updateProgress()">
+      <div class="meta-row">
+        <input type="text" id="housePrice" placeholder="总价（万元）">
+        <input type="text" id="houseArea" placeholder="面积（㎡）">
+      </div>
+    </div>
+    <div id="itemsContainer"></div>
+  </div>
+</div>
+
+<!-- 历史记录页面 -->
+<div id="pageHistory" class="hidden">
+  <div class="container">
+    <div id="historyList"></div>
+  </div>
+</div>
+
+<!-- 底部栏（仅在新建页显示）-->
+<div class="bottom-bar" id="bottomBar">
+  <div class="bottom-bar-inner">
+    <span class="progress-text" id="progressText">0/28 已评</span>
+    <button class="btn-reset" onclick="resetAll()">重置</button>
+    <button class="btn-analyze" id="btnAnalyze" onclick="showResult()">生成评估报告</button>
+  </div>
+</div>
+
+<script>
+// ====== 数据定义 ======
+const CATEGORIES = [
+  {key:'loc', name:'地段与交通', items:[
+    {id:'loc_commute',title:'通勤便利度',desc:'单程45分钟内10分，45-60分钟7分，60-90分钟4分，>90分钟1分'},
+    {id:'loc_transit',title:'公共交通覆盖',desc:'步行500米内地铁/公交10分，500-1000米7分，>2km 1分'},
+    {id:'loc_surrounding',title:'周边生活配套',desc:'步行15分钟内菜场/超市/医院齐全10分，缺一项减3分'}
+  ]},
+  {key:'com', name:'小区品质', items:[
+    {id:'com_ratio',title:'容积率与密度',desc:'<2得10分，2-3得8分，3-4得6分，4-6得4分，>6得2分'},
+    {id:'com_green',title:'绿化与环境',desc:'绿化率>35%且维护好10分，一般5分，光秃秃1分'},
+    {id:'com_property',title:'物业服务水平',desc:'保安年轻化+响应快+定期维护+公共区整洁10分'},
+    {id:'com_parking',title:'车位充足度',desc:'车位比>1:1得10分，1:0.8-1得7分，<1:0.5得3分，无车位1分'},
+    {id:'com_quiet',title:'安静程度',desc:'远离主干道/高架/工地，关窗无声10分，明显噪音1分'}
+  ]},
+  {key:'bld', name:'楼栋与楼层', items:[
+    {id:'bld_orient',title:'朝向',desc:'南北通透10分，正南8分，东南7分，西3分，北1分'},
+    {id:'bld_light',title:'采光',desc:'午后3点阳光充足10分，半暗5分，全天昏暗1分'},
+    {id:'bld_floor',title:'楼层合理性',desc:'非顶底非设备层非腰线层10分，顶/底层4分'},
+    {id:'bld_wind',title:'通风',desc:'开窗有穿堂风10分，一般5分，闷1分'}
+  ]},
+  {key:'lay', name:'户型设计', items:[
+    {id:'lay_efficiency',title:'得房率与空间利用',desc:'>80%且无过道浪费10分，75-80%得7分，70-75%得4分'},
+    {id:'lay_zoning',title:'动静分区',desc:'卧室远离电梯/客厅/走廊10分，可接受5分，严重干扰1分'},
+    {id:'lay_bath',title:'卫生间条件',desc:'明卫+干湿分离10分，明卫无分离7分，暗卫3分'},
+    {id:'lay_kitchen',title:'厨房条件',desc:'明厨+排烟好+台面足10分，一般5分，无窗1分'}
+  ]},
+  {key:'qual', name:'房屋质量', items:[
+    {id:'qual_wall',title:'墙面/天花板',desc:'无裂缝无水渍无空鼓10分，小瑕疵6分，严重瑕疵1分'},
+    {id:'qual_leak',title:'渗漏检查',desc:'全屋无渗漏痕迹10分，有渗水痕迹直接1分'},
+    {id:'qual_plumb',title:'水电管线',desc:'水压足+下水畅+电路正常10分，有问题1分'},
+    {id:'qual_sound',title:'隔音效果',desc:'关窗听不到邻居声音10分，隔音差1分'}
+  ]},
+  {key:'risk', name:'不利因素', items:[
+    {id:'risk_nearby',title:'周边厌恶设施',desc:'无垃圾站/变电站/殡仪馆/高架10分，500m内减半，紧邻1分'},
+    {id:'risk_plan',title:'潜在规划风险',desc:'查无待建厌恶设施10分，有风险1分'},
+    {id:'risk_school',title:'学区确定性',desc:'确定划片好学区10分，待定5分，无学区3分'}
+  ]},
+  {key:'law', name:'产权与交易', items:[
+    {id:'law_title',title:'产权清晰度',desc:'无抵押无查封无纠纷10分，有瑕疵1分'},
+    {id:'law_vacant',title:'腾空/户口状态',desc:'无租约无户口占用随时交房10分，有纠纷1分'}
+  ]},
+  {key:'prc', name:'价格价值', items:[
+    {id:'prc_fair',title:'价格合理性',desc:'低于同区成交均价10分，持平7分，溢价>10%得3分'},
+    {id:'prc_afford',title:'月供压力',desc:'<家庭月收入30%得10分，30-40%得7分，>50%得1分'}
+  ]}
+];
+
+// 扁平化所有项
+const allItems = CATEGORIES.flatMap(c => c.items.map(i => ({...i, category: c.name, categoryKey: c.key})));
+const totalItems = allItems.length;
+
+// ====== 状态管理 ======
+let scores = {}; // { id: {score: int, note: string} }
+let currentEditingId = null;
+let currentTab = 'new';
+
+// 从 localStorage 恢复
+function loadState() {
+  const saved = localStorage.getItem('house_eval_current');
+  if (saved) {
+    try { const d = JSON.parse(saved); scores = d.scores || {}; document.getElementById('houseName').value = d.name || ''; document.getElementById('housePrice').value = d.price || ''; document.getElementById('houseArea').value = d.area || ''; } catch(e) { scores = {}; }
+  }
+}
+function saveState() {
+  const data = { scores, name: document.getElementById('houseName').value, price: document.getElementById('housePrice').value, area: document.getElementById('houseArea').value };
+  localStorage.setItem('house_eval_current', JSON.stringify(data));
+}
+
+// ====== 渲染 ======
+function renderItems() {
+  const container = document.getElementById('itemsContainer');
+  let html = '';
+  for (const cat of CATEGORIES) {
+    html += `<div class="section-title">${cat.name}</div>`;
+    for (const item of cat.items) {
+      const d = scores[item.id];
+      const hasScore = d && d.score > 0;
+      const hasNote = d && d.note && d.note.trim();
+      let badgeClass = '', badgeText = '评分';
+      if (hasScore) {
+        if (d.score >= 8) badgeClass = 'score-high';
+        else if (d.score >= 5) badgeClass = 'score-mid';
+        else badgeClass = 'score-low';
+        badgeText = d.score + '分';
+      }
+      html += `<div class="item-card${hasScore?' scored':''}" onclick="openScore('${item.id}')">
+        <div class="item-header">
+          <span class="item-title">${item.title}</span>
+          <span class="score-badge${hasScore?' set '+badgeClass:''}">${badgeText}</span>
+        </div>
+        <div class="item-desc">${item.desc}</div>
+        ${hasNote ? `<div class="note-indicator">📝 ${d.note.substring(0,40)}${d.note.length>40?'...':''}</div>` : ''}
+      </div>`;
+    }
+  }
+  container.innerHTML = html;
+  updateProgress();
+}
+
+function updateProgress() {
+  const scored = Object.values(scores).filter(d => d.score > 0).length;
+  document.getElementById('progressText').textContent = scored + '/' + totalItems + ' 已评';
+  saveState();
+}
+
+// ====== 评分弹窗 ======
+function openScore(id) {
+  currentEditingId = id;
+  const item = allItems.find(i => i.id === id);
+  const d = scores[id];
+  const curScore = d ? d.score : 0;
+  const curNote = d ? (d.note || '') : '';
+
+  const overlay = document.createElement('div');
+  overlay.className = 'overlay';
+  overlay.id = 'scoreOverlay';
+  overlay.innerHTML = `<div class="sheet" onclick="event.stopPropagation()">
+    <h3>${item.title}</h3>
+    <div class="desc">${item.desc}</div>
+    <div class="score-picker">
+      ${[1,2,3,4,5,6,7,8,9,10].map(s => `<button class="score-btn${s===curScore?' selected':''}" onclick="pickScore(${s})">${s}</button>`).join('')}
+      <button class="score-btn na-btn${curScore===0?' selected':''}" onclick="pickScore(0)">不适用</button>
+    </div>
+    <textarea id="noteInput" placeholder="添加备注（可选）…" oninput="updateNoteDraft()">${escapeHtml(curNote)}</textarea>
+    <div class="btn-row">
+      <button class="btn btn-ghost" onclick="closeScore()">取消</button>
+      <button class="btn btn-danger" onclick="clearScore()" style="${curScore?'':'display:none'}">清除</button>
+      <button class="btn btn-primary" onclick="confirmScore()">确定</button>
+    </div>
+  </div>`;
+  overlay.addEventListener('click', closeScore);
+  document.body.appendChild(overlay);
+
+  // 如果有备注，稍后聚焦到文本区域末尾
+  setTimeout(() => {
+    const ta = document.getElementById('noteInput');
+    if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
+  }, 300);
+}
+
+let pickedScore = 0;
+function pickScore(s) {
+  pickedScore = s;
+  document.querySelectorAll('.score-btn').forEach(b => b.classList.remove('selected'));
+  const btns = document.querySelectorAll('.score-btn');
+  if (s === 0) btns[btns.length-1].classList.add('selected');
+  else btns[s-1].classList.add('selected');
+}
+
+function updateNoteDraft() {
+  // just for user feedback, actual save happens on confirm
+}
+
+function confirmScore() {
+  if (!currentEditingId) return;
+  const noteEl = document.getElementById('noteInput');
+  const note = noteEl ? noteEl.value.trim() : '';
+  scores[currentEditingId] = { score: pickedScore, note: note };
+  closeScore();
+  renderItems();
+}
+
+function clearScore() {
+  if (!currentEditingId) return;
+  delete scores[currentEditingId];
+  closeScore();
+  renderItems();
+}
+
+function closeScore() {
+  const overlay = document.getElementById('scoreOverlay');
+  if (overlay) overlay.remove();
+  currentEditingId = null;
+  pickedScore = 0;
+}
+
+// ====== 评估报告 ======
+function showResult() {
+  const scored = Object.values(scores).filter(d => d.score > 0);
+  if (scored.length === 0) { alert('请至少评价一项再生成报告'); return; }
+
+  const scoredItems = scored.length;
+  const totalPossible = scoredItems * 10;
+  const totalActual = scored.reduce((s, d) => s + d.score, 0);
+  const rawPercent = Math.round((totalActual / totalPossible) * 100);
+
+  // 分类得分
+  const catScores = {};
+  for (const cat of CATEGORIES) {
+    const catItems = cat.items.filter(i => scores[i.id] && scores[i.id].score > 0);
+    if (catItems.length > 0) {
+      const catTotal = catItems.reduce((s, i) => s + scores[i.id].score, 0);
+      const catMax = catItems.length * 10;
+      catScores[cat.key] = { name: cat.name, score: Math.round((catTotal / catMax) * 100), count: catItems.length };
+    }
+  }
+
+  // 扣分项（打分<=3的）
+  const badItems = allItems.filter(i => scores[i.id] && scores[i.id].score > 0 && scores[i.id].score <= 3);
+
+  // 判定
+  let verdict, verdictClass, advice;
+  if (rawPercent >= 80) {
+    verdict = '✅ 推荐购买';
+    verdictClass = 'verdict-yes';
+    advice = '综合评价优秀，各方面条件良好，值得入手。';
+  } else if (rawPercent >= 65) {
+    verdict = '⚠️ 谨慎考虑';
+    verdictClass = 'verdict-caution';
+    advice = '整体尚可，但有明显短板。建议针对低分项重点谈价或要求整改后再决定。';
+  } else {
+    verdict = '❌ 建议放弃';
+    verdictClass = 'verdict-no';
+    advice = '硬伤较多，建议多看几套再做决定。不要因为心急而将就。';
+  }
+
+  let catRows = '';
+  for (const [key, data] of Object.entries(catScores)) {
+    const color = data.score >= 80 ? 'var(--success)' : data.score >= 60 ? 'var(--warning)' : 'var(--danger)';
+    catRows += `<div class="cat-row"><span class="cat-name">${data.name}（${data.count}项）</span><span class="cat-score" style="color:${color}">${data.score}分</span></div>`;
+  }
+
+  let badHtml = '';
+  if (badItems.length > 0) {
+    badHtml = '<div class="result-bad"><strong>🔴 重点关注项（3分及以下）：</strong><br>' +
+      badItems.map(i => `• ${i.title}：${scores[i.id].score}分${scores[i.id].note ? ' — ' + scores[i.id].note : ''}`).join('<br>') +
+      '</div>';
+  }
+
+  const overlay = document.createElement('div');
+  overlay.className = 'result-overlay';
+  overlay.id = 'resultOverlay';
+  overlay.innerHTML = `<div class="result-card" onclick="event.stopPropagation()">
+    <div class="result-score">
+      <div class="result-number" style="color:${rawPercent>=80?'var(--success)':rawPercent>=65?'var(--warning)':'var(--danger)'}">${rawPercent}</div>
+      <div class="result-label">综合评分（满分100）</div>
+    </div>
+    <div class="result-verdict ${verdictClass}">${verdict}</div>
+    <div style="font-size:13px;color:var(--gray-500);text-align:center;margin-bottom:14px">${advice}</div>
+    <div class="result-detail">${catRows}</div>
+    ${badHtml}
+    <div class="result-actions" style="margin-top:16px">
+      <button class="btn btn-ghost" onclick="closeResult()">返回修改</button>
+      <button class="btn btn-primary" onclick="saveToHistory();closeResult();switchTab('history')">保存记录</button>
+    </div>
+  </div>`;
+  overlay.addEventListener('click', closeResult);
+  document.body.appendChild(overlay);
+}
+
+function closeResult() {
+  const overlay = document.getElementById('resultOverlay');
+  if (overlay) overlay.remove();
+}
+
+// ====== 历史记录 ======
+function getHistory() {
+  const raw = localStorage.getItem('house_eval_history');
+  return raw ? JSON.parse(raw) : [];
+}
+
+function saveToHistory() {
+  const history = getHistory();
+  const scoredItems = Object.values(scores).filter(d => d.score > 0);
+  const totalActual = scoredItems.reduce((s, d) => s + d.score, 0);
+  const rawPercent = Math.round((totalActual / (scoredItems.length * 10)) * 100);
+
+  history.unshift({
+    id: Date.now(),
+    name: document.getElementById('houseName').value || '未命名房源',
+    price: document.getElementById('housePrice').value || '',
+    area: document.getElementById('houseArea').value || '',
+    score: rawPercent,
+    items: scoredItems.length,
+    total: totalItems,
+    scores: JSON.parse(JSON.stringify(scores)),
+    date: new Date().toLocaleString('zh-CN')
+  });
+  // 只保留最近 50 条
+  if (history.length > 50) history.length = 50;
+  localStorage.setItem('house_eval_history', JSON.stringify(history));
+  renderHistory();
+}
+
+function loadFromHistory(id) {
+  const history = getHistory();
+  const record = history.find(r => r.id === id);
+  if (!record) return;
+  if (!confirm('加载这条记录会覆盖当前评分，确定继续？')) return;
+  scores = record.scores || {};
+  document.getElementById('houseName').value = record.name || '';
+  document.getElementById('housePrice').value = record.price || '';
+  document.getElementById('houseArea').value = record.area || '';
+  saveState();
+  renderItems();
+  switchTab('new');
+}
+
+function deleteHistory(id) {
+  if (!confirm('确定删除这条记录？')) return;
+  let history = getHistory();
+  history = history.filter(r => r.id !== id);
+  localStorage.setItem('house_eval_history', JSON.stringify(history));
+  renderHistory();
+}
+
+function renderHistory() {
+  const history = getHistory();
+  const list = document.getElementById('historyList');
+  if (history.length === 0) {
+    list.innerHTML = `<div class="empty-state"><div class="icon">📋</div><div class="text">暂无看房记录</div><div style="font-size:13px;color:var(--gray-400);margin-top:6px">完成一次评分后保存即可</div></div>`;
+    return;
+  }
+  list.innerHTML = history.map(r => {
+    const color = r.score >= 80 ? 'var(--success)' : r.score >= 65 ? 'var(--warning)' : 'var(--danger)';
+    return `<div class="history-item" onclick="loadFromHistory(${r.id})">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <span class="hi-name">${escapeHtml(r.name)}</span>
+        <span class="hi-score" style="color:${color}">${r.score}</span>
+      </div>
+      <div class="hi-meta">
+        <span>${r.price ? r.price+'万' : ''}${r.area ? ' · '+r.area+'㎡' : ''}</span>
+        <span>${r.date}</span>
+      </div>
+      <div style="text-align:right;margin-top:4px">
+        <button style="background:none;border:none;color:var(--gray-400);font-size:12px;cursor:pointer" onclick="event.stopPropagation();deleteHistory(${r.id})">删除</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ====== 其他操作 ======
+function resetAll() {
+  if (!confirm('确定清空所有评分？此操作不可撤销。')) return;
+  scores = {};
+  renderItems();
+  saveState();
+}
+
+function switchTab(tab) {
+  currentTab = tab;
+  document.getElementById('tabNew').classList.toggle('active', tab === 'new');
+  document.getElementById('tabHistory').classList.toggle('active', tab === 'history');
+  document.getElementById('pageNew').classList.toggle('hidden', tab !== 'new');
+  document.getElementById('pageHistory').classList.toggle('hidden', tab !== 'history');
+  document.getElementById('bottomBar').classList.toggle('hidden', tab !== 'new');
+  document.getElementById('headerTitle').textContent = tab === 'new' ? '看房评分助手' : '历史记录';
+  if (tab === 'history') renderHistory();
+}
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+// ====== 初始化 ======
+loadState();
+renderItems();
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js");
+  });
+}
+
+</script>
+</body>
+</html>
